@@ -1,0 +1,79 @@
+import { NextRequest, NextResponse } from "next/server";
+import prisma from "@/lib/prisma";
+import { auth, clerkClient } from "@clerk/nextjs/server";
+
+export async function GET() {
+  const { userId: clerkId } = await auth();
+
+  if (!clerkId) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const articles = await prisma.article.findMany({
+      where: { clerkId },
+      include: {
+        user: true,
+        quizzes: true,
+      },
+      orderBy: {
+        createdAt: "desc",
+      },
+    });
+
+    return NextResponse.json(articles, { status: 200 });
+  } catch (error) {
+    console.error("GET /api/articles error:", error);
+    return NextResponse.json(
+      { error: "Нийтлэлүүдийг татаж авахад алдаа гарлаа" },
+      { status: 500 },
+    );
+  }
+}
+
+export async function POST(req: NextRequest) {
+  const { userId: clerkId } = await auth();
+
+  try {
+    const body = await req.json();
+    const { title, content, summary } = body;
+
+    if (!title || !content || !clerkId) {
+      return NextResponse.json(
+        { error: "Гарчиг, агуулга болон хэрэглэгчийн эрх шаардлагатай байна." },
+        { status: 400 },
+      );
+    }
+
+    let dbUser = await prisma.user.findFirst({ where: { clerkId } });
+
+    if (!dbUser) {
+      const client = await clerkClient();
+      const clerkUser = await client.users.getUser(clerkId);
+      const email = clerkUser.emailAddresses[0]?.emailAddress ?? "";
+      const name = `${clerkUser.firstName ?? ""} ${clerkUser.lastName ?? ""}`.trim();
+
+      dbUser = await prisma.user.create({
+        data: { clerkId, email, name },
+      });
+    }
+
+    const article = await prisma.article.create({
+      data: {
+        title,
+        content,
+        summary: summary ?? "",
+        clerkId,
+        userId: dbUser.id,
+      },
+    });
+
+    return NextResponse.json(article, { status: 201 });
+  } catch (error) {
+    console.error("POST /api/articles error:", error);
+    return NextResponse.json(
+      { error: "Failed" },
+      { status: 500 },
+    );
+  }
+}
