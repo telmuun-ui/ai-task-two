@@ -77,7 +77,7 @@ export default function Home() {
     setLoading(true);
 
     try {
-      // Save article to database
+    
       const saveResponse = await fetch("/api/articles", {
         method: "POST",
         headers: {
@@ -87,7 +87,7 @@ export default function Home() {
           title,
           content,
           summary,
-          quizzes: [], // Will be generated on the quiz page
+          quizzes: [],
         }),
       });
 
@@ -95,12 +95,11 @@ export default function Home() {
         await saveResponse.json();
         toast.success("Article saved successfully!");
 
-        // Refresh articles list
+       
         const response = await fetch("/api/articles");
         const data = await response.json();
         setArticles(data);
 
-        // Reset form
         setTitle("");
         setContent("");
         setSummary(null);
@@ -128,7 +127,7 @@ export default function Home() {
   return (
     <div className="flex">
       <Sidebar articles={articles} loading={articleLoading} />
-      <main className="flex-1 p-8 min-h-screen bg-gray-50">
+      <main className="flex-1 p-10 min-h-screen bg-gray-50">
         <div className="mx-auto max-w-2xl">
           <ArticleForm
             title={title}
